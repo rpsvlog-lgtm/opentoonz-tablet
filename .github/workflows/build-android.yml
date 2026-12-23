@@ -19,31 +19,40 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android NDK & Platform 34
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
+          SDK_MGR=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          yes | "$SDK_MGR" --licenses > /dev/null || true
+          "$SDK_MGR" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
+
+      - name: Install Qt 6 Host (Linux gcc_64)
+        id: install-qt-host
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.1'
+          host: 'linux'
+          target: 'desktop'
+          arch: 'linux_gcc_64'
+          tools: 'tools_cmake,tools_ninja'
 
       - name: Install Qt 6 for Android (arm64-v8a)
-        id: install-qt
+        id: install-qt-android
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.1'
           host: 'linux'
           target: 'android'
           arch: 'android_arm64_v8a'
-          tools: 'tools_cmake,tools_ninja'
 
       - name: Configure with qt-cmake
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
           ANDROID_NDK_ROOT: ${{ env.ANDROID_HOME }}/ndk/26.1.10909125
         run: |
-          qt-cmake -S opentoonz-tablet -B build -G Ninja \
+          "${{ steps.install-qt-android.outputs.qt_install_dir }}/bin/qt-cmake" \
+            -S opentoonz-tablet -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="${{ steps.install-qt-host.outputs.qt_install_dir }}" \
             -DQT_ANDROID_ABIS=arm64-v8a
 
       - name: Build APK
